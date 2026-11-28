@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+    <action>
+        <actionName>run</actionName>
+        <packagings><packaging>jar</packaging></packagings>
+        <goals>
+            <goal>package</goal>
+            <goal>org.codehaus.mojo:exec-maven-plugin:3.5.0:exec</goal>
+        </goals>
+        <properties>
+            <exec.executable>java</exec.executable>
+            <exec.args>-Djava.library.path=target/native -jar target/Matricula_MVC-1.0-SNAPSHOT.jar</exec.args>
+        </properties>
+    </action>
+</actions>
