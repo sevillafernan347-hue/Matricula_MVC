@@ -82,4 +82,4 @@ Se compiló el proyecto con Maven y se probaron ambos motores con bases de datos
 
 La vista Swing recoge las entradas y muestra resultados. El controlador coordina las operaciones y el modelo valida las reglas y accede a la base mediante JDBC. El [diagrama entidad-relación y diccionario](docs/Modelo.md) detallan las tablas y sus restricciones.
 
-El informe técnico y las evidencias de integración se encuentran en la carpeta [entrega](entrega).
+La carpeta [entrega](entrega) reúne el [informe](entrega/Informe_Matricula_MVC.pdf), el [manual de usuario](entrega/Manual_Usuario_Matricula.pdf), el [manual técnico](entrega/Manual_Tecnico_Matricula.pdf), el [diagrama](entrega/Diagrama_Proyecto_Matricula.pdf) y las [evidencias de prueba](entrega/Evidencias_Matricula_MVC.pdf).
