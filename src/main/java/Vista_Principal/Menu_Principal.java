@@ -17,6 +17,7 @@ import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import joxvrenstudios.matricula_mvc.controlador.ControladorMatricula;
 import joxvrenstudios.matricula_mvc.modelo.DatosEscolares.Catalogo;
 import joxvrenstudios.matricula_mvc.modelo.DatosEscolares.Opcion;
@@ -102,12 +104,15 @@ public class Menu_Principal extends JFrame {
         JPanel fondo = new FondoVerde();
         fondo.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
         setContentPane(fondo);
+        matriculas.ordenarNumeros(0);
         matriculas.ancho(2, 180);
         directorio.ancho(0, 190);
+        cupos.ordenarNumeros(5, 6, 7);
         cupos.ancho(3, 88);
         cupos.ancho(4, 152);
         cupos.ancho(7, 90);
         asignaciones.ancho(1, 230);
+        historial.ordenarNumeros(0);
         historial.ancho(2, 145);
         historial.ancho(7, 180);
 
@@ -325,7 +330,10 @@ public class Menu_Principal extends JFrame {
             boolean esEmergencia = emergencia.isSelected();
             return () -> controlador.vincularResponsable(alumnoId, documento, nombre, numero,
                     relacion, esPrincipal, esEmergencia);
-        }, this::actualizarDirectorio, new Campo("Alumno", alumno), new Campo("Identidad", identidad),
+        }, () -> {
+            seleccionar(alumnoDirectorio, id(alumno));
+            actualizarDirectorio();
+        }, new Campo("Alumno", alumno), new Campo("Identidad", identidad),
                 new Campo("Nombre (nuevo encargado)", encargado),
                 new Campo("Teléfono (nuevo encargado)", telefono), new Campo("Parentesco", parentesco),
                 new Campo("Principal", principal), new Campo("Emergencia", emergencia));
@@ -845,6 +853,7 @@ public class Menu_Principal extends JFrame {
     private static final class Tabla {
         private final DefaultTableModel modelo;
         private final JTable tabla;
+        private final TableRowSorter<DefaultTableModel> ordenador;
 
         Tabla(String... columnas) {
             modelo = new DefaultTableModel(columnas, 0) {
@@ -854,7 +863,8 @@ public class Menu_Principal extends JFrame {
                 }
             };
             tabla = new JTable(modelo);
-            tabla.setAutoCreateRowSorter(true);
+            ordenador = new TableRowSorter<>(modelo);
+            tabla.setRowSorter(ordenador);
             tabla.setFillsViewportHeight(true);
             tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             tabla.setSelectionBackground(FILA_SELECCIONADA);
@@ -922,6 +932,13 @@ public class Menu_Principal extends JFrame {
 
         void ancho(int columna, int pixels) {
             tabla.getColumnModel().getColumn(columna).setPreferredWidth(pixels);
+        }
+
+        void ordenarNumeros(int... columnas) {
+            Comparator<Number> porValor = Comparator.comparingLong(Number::longValue);
+            for (int columna : columnas) {
+                ordenador.setComparator(columna, porValor);
+            }
         }
 
         void mostrar(List<Object[]> filas) {

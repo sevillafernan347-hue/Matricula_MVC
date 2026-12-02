@@ -230,8 +230,12 @@ public final class DatosEscolares {
         if ((nombre == null || nombre.isBlank()) && (telefono == null || telefono.isBlank())) {
             return new DatosResponsable(identificacion, null, null);
         }
-        return new DatosResponsable(identificacion, texto(nombre, "nombre del responsable", 100),
-                texto(telefono, "teléfono del responsable", 35));
+        String nombreResponsable = texto(nombre, "nombre del responsable", 100);
+        String telefonoResponsable = texto(telefono, "teléfono del responsable", 35);
+        if (telefonoResponsable.codePoints().noneMatch(Character::isDigit)) {
+            throw new IllegalArgumentException("Ingrese un teléfono que contenga dígitos.");
+        }
+        return new DatosResponsable(identificacion, nombreResponsable, telefonoResponsable);
     }
 
     private int obtenerResponsable(Connection cn, DatosResponsable datos) throws SQLException {

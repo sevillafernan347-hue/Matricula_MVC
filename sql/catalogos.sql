@@ -20,5 +20,14 @@ WHERE NOT EXISTS (
     SELECT 1 FROM dbo.Jornada AS j WITH (UPDLOCK, HOLDLOCK) WHERE j.nombre = inicial.nombre
 );
 
+-- Secretaría de Educación de Honduras, Reglamento del Nivel de Educación Básica, artículos 18 y 19.
+INSERT INTO dbo.Asignatura (nombre)
+SELECT inicial.nombre
+FROM (VALUES (N'Español'), (N'Matemáticas'), (N'Ciencias Naturales'), (N'Ciencias Sociales'),
+             (N'Educación Física'), (N'Educación Artística'), (N'Inglés')) AS inicial(nombre)
+WHERE NOT EXISTS (
+    SELECT 1 FROM dbo.Asignatura AS a WITH (UPDLOCK, HOLDLOCK) WHERE a.nombre = inicial.nombre
+);
+
 COMMIT TRANSACTION;
 GO

@@ -6,7 +6,7 @@ Aplicación de escritorio en Java Swing para gestionar la matrícula de primero 
 
 1. Usa **JDK 21 o superior de 64 bits**. En NetBeans, abre `Matricula_MVC` con **File → Open Project** y ejecuta con **Run Project (F6)**.
 2. Si prefieres ejecutarlo fuera del IDE, abre PowerShell en la carpeta del proyecto. Compila con `mvn package` si tienes Maven en el PATH, o usa **Clean and Build** en NetBeans. Después abre `Ejecutar.cmd`.
-3. La aplicación abre la base `MatriculaEscolarCCS` de SQL Server. Incluye los grados de primero a sexto y las jornadas matutina y vespertina. En **Configuración**, crea el período escolar, registra al docente responsable y crea la sección con su cupo. En **Alumnos y encargados**, usa **Registrar alumno**. En **Matrículas**, usa **Nueva matrícula** para inscribirlo.
+3. La aplicación abre la base `MatriculaEscolarCCS` de SQL Server. Los catálogos iniciales incluyen los grados de primero a sexto, las jornadas matutina y vespertina y un conjunto de asignaturas de los dos primeros ciclos de Educación Básica. En **Configuración**, crea el período escolar, registra al docente responsable y crea la sección con su cupo. En **Alumnos y encargados**, usa **Registrar alumno**. En **Matrículas**, usa **Nueva matrícula** para inscribirlo. [Reglamento del Nivel de Educación Básica de Honduras](https://www.se.gob.hn/media/files/leyes/REGLAMENTO_DEL_NIVEL_DE_EDUCACION_BASICA_1.pdf#page=5)
 
 ## Probar el flujo
 
