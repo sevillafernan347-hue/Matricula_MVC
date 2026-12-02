@@ -90,10 +90,11 @@ public class Menu_Principal extends JFrame {
     private final Tabla historial = new Tabla("Matrícula", "Movimiento", "Fecha",
             "Período", "Grado", "Sección", "Jornada", "Motivo");
     private final JComboBox<String> tipoCatalogo = new JComboBox<>(new String[]{
-        "Grados", "Jornadas", "Períodos", "Maestros", "Asignaturas", "Secciones"
+        "Grados", "Jornadas", "Períodos", "Maestros", "Asignaturas", "Secciones", "Encargados"
     });
     private final List<Catalogo> tiposCatalogo = List.of(Catalogo.GRADOS, Catalogo.JORNADAS,
-            Catalogo.PERIODOS, Catalogo.MAESTROS, Catalogo.ASIGNATURAS, Catalogo.SECCIONES);
+            Catalogo.PERIODOS, Catalogo.MAESTROS, Catalogo.ASIGNATURAS, Catalogo.SECCIONES,
+            Catalogo.RESPONSABLES);
     private final JList<Opcion> listaCatalogo = new JList<>();
     private boolean ocupado;
 
@@ -194,14 +195,16 @@ public class Menu_Principal extends JFrame {
 
     private JPanel panelAlumnos() {
         JPanel acciones = barra(boton("Registrar alumno", this::registrarAlumno),
-                boton("Vincular encargado", this::vincularEncargado));
+                boton("Vincular encargado", this::vincularEncargado),
+                boton("Quitar vínculo", this::quitarVinculo, EstiloBoton.CANCELAR),
+                boton("Eliminar alumno", this::eliminarAlumno, EstiloBoton.CANCELAR));
         JPanel busqueda = barra(etiqueta("Alumno", alumnoDirectorio), alumnoDirectorio,
                 boton("Ver encargados", this::consultarDirectorio));
         return panelTabla(filas(acciones, busqueda), directorio);
     }
 
     private JPanel panelConfiguracion() {
-        JPanel operaciones = new JPanel(new GridLayout(3, 3, 8, 8));
+        JPanel operaciones = new JPanel(new GridLayout(0, 3, 8, 8));
         operaciones.add(boton("Nuevo grado", () -> campoSimple("Nuevo grado",
                 "Nombre del grado", controlador::crearGrado)));
         operaciones.add(boton("Nueva jornada", () -> campoSimple("Nueva jornada",
@@ -215,11 +218,14 @@ public class Menu_Principal extends JFrame {
         operaciones.add(boton("Nueva sección", this::nuevaSeccion));
         operaciones.add(boton("Cambiar cupo", this::cambiarCupo));
         operaciones.add(boton("Asignar docente", this::crearAsignacion));
+        operaciones.add(boton("Cambiar responsable de sección", this::cambiarResponsableSeccion));
 
         JLabel etiqueta = etiqueta("Ver catálogo", tipoCatalogo);
         tipoCatalogo.addActionListener(e -> mostrarCatalogo());
+        listaCatalogo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JButton eliminar = boton("Eliminar del catálogo", this::eliminarCatalogo, EstiloBoton.CANCELAR);
         JPanel contenido = panel();
-        contenido.add(filas(operaciones, barra(etiqueta, tipoCatalogo)), BorderLayout.NORTH);
+        contenido.add(filas(operaciones, barra(etiqueta, tipoCatalogo, eliminar)), BorderLayout.NORTH);
         contenido.add(new JScrollPane(listaCatalogo), BorderLayout.CENTER);
         return contenido;
     }
@@ -230,7 +236,8 @@ public class Menu_Principal extends JFrame {
                 periodoCupos, boton("Ver cupos", this::consultarCupos)), cupos));
         consultas.addTab("Asignaciones docentes", panelTabla(barra(
                 etiqueta("Sección", seccionAsignaciones), seccionAsignaciones,
-                boton("Ver asignaciones", this::consultarAsignaciones)), asignaciones));
+                boton("Ver asignaciones", this::consultarAsignaciones),
+                boton("Quitar asignación", this::quitarAsignacion, EstiloBoton.CANCELAR)), asignaciones));
         consultas.addTab("Historial del alumno", panelTabla(barra(
                 etiqueta("Alumno", alumnoHistorial), alumnoHistorial,
                 boton("Ver historial", this::consultarHistorial)), historial));
@@ -332,11 +339,91 @@ public class Menu_Principal extends JFrame {
                     relacion, esPrincipal, esEmergencia);
         }, () -> {
             seleccionar(alumnoDirectorio, id(alumno));
-            actualizarDirectorio();
+            cargarCatalogos(this::actualizarDirectorio);
         }, new Campo("Alumno", alumno), new Campo("Identidad", identidad),
                 new Campo("Nombre (nuevo encargado)", encargado),
                 new Campo("Teléfono (nuevo encargado)", telefono), new Campo("Parentesco", parentesco),
                 new Campo("Principal", principal), new Campo("Emergencia", emergencia));
+    }
+
+    private void eliminarAlumno() {
+        if (id(alumnoDirectorio) == null) {
+            aviso("Seleccione en la lista Alumno el registro que desea eliminar.");
+            return;
+        }
+        Opcion alumno = (Opcion) alumnoDirectorio.getSelectedItem();
+        confirmarEliminacion("Eliminar alumno", new String[]{
+            "Alumno: " + alumno.texto(),
+            "Se borrarán definitivamente su ficha, sus matrículas, su historial y sus vínculos con encargados.",
+            "Los registros de los encargados se conservan. Esta acción es irreversible."
+        }, () -> controlador.eliminarAlumno(alumno.id()), () -> {
+            directorio.mostrar(List.of());
+            historial.mostrar(List.of());
+            cupos.mostrar(List.of());
+            cargarCatalogos(this::consultarMatriculas);
+        });
+    }
+
+    private void quitarVinculo() {
+        if (id(alumnoDirectorio) == null) {
+            aviso("Seleccione un alumno antes de quitar un vínculo.");
+            return;
+        }
+        Opcion alumno = (Opcion) alumnoDirectorio.getSelectedItem();
+        JComboBox<Opcion> encargado = opciones(Catalogo.RESPONSABLES);
+        formulario("Quitar vínculo", "Quitar vínculo", () -> {
+            int encargadoId = requerido(encargado, "un encargado secundario");
+            return () -> controlador.quitarVinculoEncargado(alumno.id(), encargadoId);
+        }, this::actualizarDirectorio, new Campo("Alumno", new JLabel("Seleccionado: " + alumno.texto())),
+                new Campo("Encargado secundario", encargado));
+    }
+
+    private void eliminarCatalogo() {
+        Opcion entrada = listaCatalogo.getSelectedValue();
+        if (entrada == null) {
+            aviso("Seleccione un registro de la lista del catálogo.");
+            return;
+        }
+        Catalogo catalogo = tiposCatalogo.get(tipoCatalogo.getSelectedIndex());
+        confirmarEliminacion("Eliminar del catálogo", new String[]{
+            "Catálogo: " + tipoCatalogo.getSelectedItem(),
+            "Registro: " + entrada.texto(),
+            "La eliminación es definitiva. Si el registro está en uso, el sistema la rechazará."
+        }, () -> controlador.eliminarCatalogo(catalogo, entrada.id()), () -> {
+            cupos.mostrar(List.of());
+            asignaciones.mostrar(List.of());
+            cargarCatalogos(this::consultarMatriculas);
+        });
+    }
+
+    private void cambiarResponsableSeccion() {
+        JComboBox<Opcion> seccion = opciones(Catalogo.SECCIONES);
+        JComboBox<Opcion> maestro = opciones(Catalogo.MAESTROS);
+        formulario("Cambiar responsable de sección", () -> {
+            int seccionId = requerido(seccion, "una sección");
+            int maestroId = requerido(maestro, "un docente");
+            return () -> controlador.cambiarResponsableSeccion(seccionId, maestroId);
+        }, this::consultarCupos, new Campo("Sección", seccion),
+                new Campo("Nuevo docente responsable", maestro));
+    }
+
+    private void quitarAsignacion() {
+        if (id(seccionAsignaciones) == null) {
+            aviso("Seleccione una sección antes de quitar una asignación.");
+            return;
+        }
+        Opcion seccion = (Opcion) seccionAsignaciones.getSelectedItem();
+        JComboBox<Opcion> asignatura = opciones(Catalogo.ASIGNATURAS);
+        formulario("Quitar asignación", "Quitar asignación", () -> {
+            int asignaturaId = requerido(asignatura, "una asignatura");
+            return () -> controlador.quitarAsignacion(seccion.id(), asignaturaId);
+        }, () -> {
+            asignaciones.mostrar(List.of());
+            if (id(seccionAsignaciones) != null) {
+                consultarAsignaciones();
+            }
+        }, new Campo("Sección", new JLabel("Seleccionada: " + seccion.texto())),
+                new Campo("Asignatura", asignatura));
     }
 
     private void campoSimple(String titulo, String nombre, Consumer<String> guardar) {
@@ -536,6 +623,11 @@ public class Menu_Principal extends JFrame {
 
     private void formulario(String titulo, Supplier<Runnable> preparar, Runnable alGuardar,
             Campo... campos) {
+        formulario(titulo, null, preparar, alGuardar, campos);
+    }
+
+    private void formulario(String titulo, String accionDestructiva, Supplier<Runnable> preparar,
+            Runnable alGuardar, Campo... campos) {
         JPanel entrada = new JPanel(new GridBagLayout());
         for (int i = 0; i < campos.length; i++) {
             Campo campo = campos[i];
@@ -554,33 +646,47 @@ public class Menu_Principal extends JFrame {
             control.insets = new Insets(4, 0, 4, 0);
             entrada.add(campo.componente(), control);
         }
-        mostrarFormulario(titulo, entrada, preparar, alGuardar);
+        mostrarFormulario(titulo, entrada, accionDestructiva, preparar, alGuardar);
     }
 
-    private void mostrarFormulario(String titulo, JPanel entrada, Supplier<Runnable> preparar,
-            Runnable alGuardar) {
-        Object[] botones = {"Confirmar", "Volver"};
+    private void mostrarFormulario(String titulo, JPanel entrada, String accionDestructiva,
+            Supplier<Runnable> preparar, Runnable alGuardar) {
+        boolean destructiva = accionDestructiva != null;
+        Object[] botones = {destructiva ? accionDestructiva : "Confirmar", "Volver"};
         while (JOptionPane.showOptionDialog(this, entrada, titulo, JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE, null, botones, botones[0]) == 0) {
+                destructiva ? JOptionPane.WARNING_MESSAGE : JOptionPane.PLAIN_MESSAGE, null,
+                botones, botones[destructiva ? 1 : 0]) == 0) {
             try {
-                Runnable guardar = preparar.get();
-                trabajar("Guardando…", "No se pudo confirmar el cambio.", () -> {
-                    guardar.run();
-                    return null;
-                }, ignorado -> {
-                    estado.setText("Cambios guardados.");
-                    if (alGuardar != null) {
-                        alGuardar.run();
-                    }
-                }, mensaje -> {
+                guardarCambios(preparar.get(), alGuardar, mensaje -> {
                     aviso(mensaje);
-                    mostrarFormulario(titulo, entrada, preparar, alGuardar);
+                    mostrarFormulario(titulo, entrada, accionDestructiva, preparar, alGuardar);
                 });
                 return;
             } catch (IllegalArgumentException ex) {
                 aviso(ex.getMessage());
             }
         }
+    }
+
+    private void confirmarEliminacion(String titulo, String[] mensaje, Runnable eliminar,
+            Runnable alEliminar) {
+        Object[] botones = {"Volver", "Eliminar definitivamente"};
+        if (JOptionPane.showOptionDialog(this, mensaje, titulo, JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, botones, botones[0]) == 1) {
+            guardarCambios(eliminar, alEliminar, this::aviso);
+        }
+    }
+
+    private void guardarCambios(Runnable guardar, Runnable alGuardar, Consumer<String> alFallar) {
+        trabajar("Guardando…", "No se pudo confirmar el cambio.", () -> {
+            guardar.run();
+            return null;
+        }, ignorado -> {
+            estado.setText("Cambios guardados.");
+            if (alGuardar != null) {
+                alGuardar.run();
+            }
+        }, alFallar);
     }
 
     private JButton boton(String texto, Runnable accion) {

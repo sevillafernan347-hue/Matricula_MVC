@@ -10,7 +10,7 @@ import java.util.List;
 
 public final class DatosEscolares {
     public enum Catalogo {
-        GRADOS, JORNADAS, PERIODOS, MAESTROS, ASIGNATURAS, ALUMNOS, SECCIONES, SECCIONES_ABIERTAS
+        GRADOS, JORNADAS, PERIODOS, MAESTROS, ASIGNATURAS, ALUMNOS, RESPONSABLES, SECCIONES, SECCIONES_ABIERTAS
     }
 
     public record Opcion(int id, String texto) {
@@ -95,6 +95,83 @@ public final class DatosEscolares {
         });
     }
 
+    public void cambiarResponsableSeccion(int seccion, int maestro) throws SQLException {
+        validarId(seccion, "sección");
+        validarId(maestro, "docente responsable");
+        if (ejecutar("UPDATE dbo.Seccion SET maestro_id = ? WHERE id = ?", maestro, seccion) == 0) {
+            throw new IllegalArgumentException("La sección seleccionada ya no existe.");
+        }
+    }
+
+    public void quitarAsignacion(int seccion, int asignatura) throws SQLException {
+        validarId(seccion, "sección");
+        validarId(asignatura, "asignatura");
+        if (ejecutar("DELETE FROM dbo.Asignacion WHERE seccion_id = ? AND asignatura_id = ?", seccion, asignatura) == 0) {
+            throw new IllegalArgumentException("Esa asignatura no tiene docente asignado en la sección.");
+        }
+    }
+
+    public void eliminarCatalogo(Catalogo catalogo, int id) throws SQLException {
+        validarId(id, "registro");
+        String tabla = switch (catalogo) {
+            case GRADOS -> "Grado";
+            case JORNADAS -> "Jornada";
+            case PERIODOS -> "Periodo";
+            case MAESTROS -> "Maestro";
+            case ASIGNATURAS -> "Asignatura";
+            case RESPONSABLES -> "Responsable";
+            case SECCIONES -> "Seccion";
+            default -> throw new IllegalArgumentException("Seleccione un catálogo editable.");
+        };
+        try {
+            if (ejecutar("DELETE FROM dbo." + tabla + " WHERE id = ?", id) == 0) {
+                throw new IllegalArgumentException("El registro seleccionado ya no existe.");
+            }
+        } catch (SQLException error) {
+            if (error.getErrorCode() != 547 && error.getErrorCode() != 23503 && error.getErrorCode() != 23506) {
+                throw error;
+            }
+            String mensaje = switch (catalogo) {
+                case MAESTROS -> "El docente tiene secciones o asignaciones. Cambie el responsable de la sección o quite sus asignaciones.";
+                case ASIGNATURAS -> "La asignatura sigue vinculada a una sección. Quite primero sus asignaciones docentes.";
+                case RESPONSABLES -> "El encargado sigue vinculado a un alumno. Quite primero ese vínculo.";
+                case SECCIONES -> "La sección aún tiene asignaciones docentes, matrículas o movimientos en el historial.";
+                default -> "El registro aún tiene secciones vinculadas.";
+            };
+            throw new IllegalArgumentException(mensaje, error);
+        }
+    }
+
+    public void eliminarAlumno(int alumno) throws SQLException {
+        validarId(alumno, "alumno");
+        if (!conexion.esLocal()) {
+            ejecutar("EXEC dbo.EliminarExpedienteAlumno @alumnoId = ?", alumno);
+            return;
+        }
+        conexion.enTransaccion(cn -> {
+            bloquearFila(cn, "Alumno", alumno, "El alumno seleccionado ya no existe.");
+            ejecutar(cn, """
+                    DELETE FROM dbo.HistorialMatricula
+                    WHERE matricula_id IN (SELECT id FROM dbo.Matricula WHERE alumno_id = ?)
+                    """, alumno);
+            ejecutar(cn, "DELETE FROM dbo.Matricula WHERE alumno_id = ?", alumno);
+            ejecutar(cn, "DELETE FROM dbo.AlumnoResponsable WHERE alumno_id = ?", alumno);
+            ejecutar(cn, "DELETE FROM dbo.Alumno WHERE id = ?", alumno);
+        });
+    }
+
+    public void quitarVinculoEncargado(int alumno, int encargado) throws SQLException {
+        validarId(alumno, "alumno");
+        validarId(encargado, "encargado");
+        if (ejecutar("""
+                DELETE FROM dbo.AlumnoResponsable
+                WHERE alumno_id = ? AND responsable_id = ? AND principal = CAST(0 AS bit)
+                """, alumno, encargado) == 0) {
+            throw new IllegalArgumentException("El encargado no está vinculado o es el principal. "
+                    + "Para quitar al principal, vincule primero a otro encargado como principal.");
+        }
+    }
+
     public void registrarAlumno(String codigo, String nombre, String identidad, String nombreResponsable,
             String telefono, String parentesco, boolean emergencia) throws SQLException {
         String codigoAlumno = texto(codigo, "código del alumno", 25);
@@ -154,6 +231,7 @@ public final class DatosEscolares {
             case MAESTROS -> "SELECT id, CONCAT(nombre, ' / ', especialidad) FROM dbo.Maestro ORDER BY nombre";
             case ASIGNATURAS -> "SELECT id, nombre FROM dbo.Asignatura ORDER BY nombre";
             case ALUMNOS -> "SELECT id, CONCAT(codigo, ' / ', nombre) FROM dbo.Alumno ORDER BY nombre, codigo";
+            case RESPONSABLES -> "SELECT id, CONCAT(nombre, ' / ', identidad) FROM dbo.Responsable ORDER BY nombre, identidad";
             case SECCIONES -> SECCIONES + " ORDER BY p.nombre DESC, g.id, s.nombre, j.nombre";
             case SECCIONES_ABIERTAS -> SECCIONES
                     + " WHERE p.abierto = CAST(1 AS bit) ORDER BY p.nombre DESC, g.id, s.nombre, j.nombre";

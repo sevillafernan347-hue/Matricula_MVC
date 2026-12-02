@@ -57,6 +57,14 @@ La conexión JDBC usa cifrado. En la base de matrícula, crea un usuario para el
 
 Para usar la base de trabajo desde la misma sesión después de una prueba, quita la selección temporal con `Remove-Item Env:MATRICULA_BD`. Si necesitas probar desde un equipo sin SQL Server, `.\Ejecutar.cmd local` abre una base H2 independiente con datos ficticios.
 
+## Eliminar registros
+
+- En **Alumnos y encargados**, selecciona el alumno y pulsa **Eliminar alumno**. La confirmación explica que se borrarán sus matrículas, movimientos y vínculos. Los encargados siguen disponibles. Usa **Cancelar matrícula** cuando quieras conservar el expediente y su historial.
+- Para quitar un encargado secundario de un alumno, usa **Quitar vínculo**. Si es el principal, vincula primero a otro encargado como principal. Después puedes eliminar del catálogo a un encargado que haya quedado sin alumnos vinculados.
+- En **Configuración → Ver catálogo**, elige el tipo, selecciona el registro y pulsa **Eliminar del catálogo**. La base protege los registros que todavía se usan. Para liberar a un docente, puedes cambiar el responsable de una sección o quitar una asignación desde **Consultas → Asignaciones docentes**.
+
+En una instalación de SQL Server existente, vuelve a ejecutar `sql/schema.sql` para habilitar estas operaciones.
+
 ## Verificación
 
 Se compiló el proyecto con Maven y se probaron ambos motores con bases de datos independientes.
@@ -68,7 +76,7 @@ Se compiló el proyecto con Maven y se probaron ambos motores con bases de datos
 | Ajuste de cupo, corrección, cancelación y reingreso | Se valida la nueva capacidad, se libera el cupo al cancelar y se conservan los movimientos con su motivo. |
 | Dos intentos simultáneos por el último cupo | Una matrícula se confirma y la otra recibe el aviso de falta de cupo. |
 | Persistencia en H2 | Un segundo proceso vuelve a leer el historial y el arranque no duplica los datos iniciales. |
-| Conexión de SQL Server | JDBC conecta por TCP en `127.0.0.1:14333`. El rol operador puede consultar y registrar historial, y carece de permiso para alterarlo. |
+| Conexión de SQL Server | JDBC conecta por TCP en `127.0.0.1:14333`. El rol operador puede consultar y registrar movimientos. El borrado de un expediente se limita al procedimiento que recibe el alumno seleccionado. |
 
 ## Diseño
 

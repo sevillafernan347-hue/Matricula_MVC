@@ -242,26 +242,82 @@ IF NOT EXISTS (
 )
     CREATE INDEX IX_HistorialMatricula_matricula ON dbo.HistorialMatricula (matricula_id, fecha, id);
 
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.Matricula') AND name = N'IX_Matricula_alumno'
+)
+    CREATE INDEX IX_Matricula_alumno ON dbo.Matricula (alumno_id, id);
+
+EXEC(N'CREATE OR ALTER PROCEDURE dbo.EliminarExpedienteAlumno
+    @alumnoId int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF CONVERT(int, SESSIONPROPERTY(''ANSI_NULLS'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''ANSI_PADDING'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''ANSI_WARNINGS'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''ARITHABORT'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''CONCAT_NULL_YIELDS_NULL'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''QUOTED_IDENTIFIER'')) <> 1
+        OR CONVERT(int, SESSIONPROPERTY(''NUMERIC_ROUNDABORT'')) <> 0
+        THROW 50132, N''La sesión no está configurada para modificar la vista indexada de matrícula.'', 1;
+
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Alumno WITH (XLOCK, HOLDLOCK, ROWLOCK, INDEX(PK_Alumno))
+            WHERE id = @alumnoId
+        )
+            THROW 50131, N''El alumno seleccionado ya no existe.'', 1;
+
+        -- Conservar la sección obliga a bloquear también la fila de la matrícula.
+        -- Así se serializa el borrado con cambios de sección o del historial.
+        DECLARE @expediente table (id int PRIMARY KEY, seccion_id int NOT NULL);
+        INSERT @expediente (id, seccion_id)
+        SELECT id, seccion_id FROM dbo.Matricula WITH (XLOCK, HOLDLOCK, ROWLOCK, INDEX(IX_Matricula_alumno), FORCESEEK)
+        WHERE alumno_id = @alumnoId;
+
+        DELETE h FROM dbo.HistorialMatricula AS h
+        JOIN @expediente AS e ON e.id = h.matricula_id;
+
+        DELETE m FROM dbo.Matricula AS m
+        JOIN @expediente AS e ON e.id = m.id AND e.seccion_id = m.seccion_id;
+
+        DELETE FROM dbo.AlumnoResponsable WHERE alumno_id = @alumnoId;
+        DELETE FROM dbo.Alumno WHERE id = @alumnoId;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;');
+
 IF DATABASE_PRINCIPAL_ID(N'MatriculaOperador') IS NULL
     CREATE ROLE MatriculaOperador AUTHORIZATION dbo;
 
-GRANT SELECT, INSERT ON OBJECT::dbo.Grado TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Jornada TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Periodo TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Grado TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Jornada TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Periodo TO MatriculaOperador;
 GRANT UPDATE (abierto) ON OBJECT::dbo.Periodo TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Maestro TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Asignatura TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Maestro TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Asignatura TO MatriculaOperador;
 GRANT SELECT, INSERT ON OBJECT::dbo.Alumno TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Responsable TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.AlumnoResponsable TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Responsable TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.AlumnoResponsable TO MatriculaOperador;
 GRANT UPDATE (parentesco, principal, emergencia) ON OBJECT::dbo.AlumnoResponsable TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Seccion TO MatriculaOperador;
-GRANT UPDATE (cupo) ON OBJECT::dbo.Seccion TO MatriculaOperador;
-GRANT SELECT, INSERT ON OBJECT::dbo.Asignacion TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Seccion TO MatriculaOperador;
+GRANT UPDATE (cupo, maestro_id) ON OBJECT::dbo.Seccion TO MatriculaOperador;
+GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.Asignacion TO MatriculaOperador;
 GRANT UPDATE (maestro_id) ON OBJECT::dbo.Asignacion TO MatriculaOperador;
 GRANT SELECT, INSERT ON OBJECT::dbo.Matricula TO MatriculaOperador;
 GRANT UPDATE (seccion_id, activa, cancelada_en) ON OBJECT::dbo.Matricula TO MatriculaOperador;
 GRANT SELECT, INSERT ON OBJECT::dbo.HistorialMatricula TO MatriculaOperador;
+GRANT EXECUTE ON OBJECT::dbo.EliminarExpedienteAlumno TO MatriculaOperador;
 
 COMMIT TRANSACTION;
 GO

@@ -59,6 +59,26 @@ public final class ControladorMatricula {
         aplicar(() -> datos.asignar(seccion, asignatura, maestro));
     }
 
+    public void cambiarResponsableSeccion(int seccion, int maestro) {
+        aplicar(() -> datos.cambiarResponsableSeccion(seccion, maestro));
+    }
+
+    public void quitarAsignacion(int seccion, int asignatura) {
+        aplicar(() -> datos.quitarAsignacion(seccion, asignatura));
+    }
+
+    public void eliminarCatalogo(Catalogo catalogo, int id) {
+        aplicar(() -> datos.eliminarCatalogo(catalogo, id));
+    }
+
+    public void eliminarAlumno(int alumno) {
+        aplicar(() -> datos.eliminarAlumno(alumno));
+    }
+
+    public void quitarVinculoEncargado(int alumno, int encargado) {
+        aplicar(() -> datos.quitarVinculoEncargado(alumno, encargado));
+    }
+
     public void registrarAlumno(String codigo, String nombre, String identidad,
             String responsable, String telefono, String parentesco, boolean emergencia) {
         aplicar(() -> datos.registrarAlumno(codigo, nombre, identidad, responsable, telefono, parentesco, emergencia));
@@ -123,7 +143,7 @@ public final class ControladorMatricula {
 
     private String mensajeSql(SQLException error) {
         return switch (error.getErrorCode()) {
-            case 207, 208 -> "Falta preparar la base de datos. Ejecuta sql/schema.sql según el manual.";
+            case 207, 208, 2812 -> "Falta actualizar el esquema de la base de datos. Ejecuta sql/schema.sql según el manual.";
             case 229, 262, 916 -> "La cuenta no tiene permisos para esta operación en SQL Server.";
             case 2601, 2627, 23505 -> "Ya existe un registro con esos datos.";
             case 547, 23503, 23506, 23513 -> "Los datos no cumplen una regla o la selección ya no está disponible.";
@@ -131,6 +151,7 @@ public final class ControladorMatricula {
             case 90020 -> "Otra ventana tiene abierta la base local. Ciérrala y vuelve a intentar.";
             case 4060 -> "No se pudo abrir la base de matrícula. Comprueba su nombre y tus permisos.";
             case 18456 -> "SQL Server rechazó la autenticación. Comprueba la cuenta y su configuración.";
+            case 50131 -> "El alumno seleccionado ya no existe.";
             default -> {
                 String estado = error.getSQLState();
                 if (esLocal()) {
